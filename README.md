@@ -31,8 +31,8 @@ You need Node.js 18 or newer on your computer.
    npm run dev
    ```
    Open the address it prints (add `--host` to `npm run dev` to open it from your phone on the same Wi-Fi).
-5. **Put it online.** Run `npm run build`. That makes a `dist` folder. The easiest host is Netlify Drop (app.netlify.com/drop): drag the `dist` folder onto the page. Any static host works (Vercel, Cloudflare Pages, GitHub Pages), because the app needs no server of its own.
-6. **Rebuild after changes.** If you change the code or the keys, run `npm run build` again and upload the new `dist`.
+5. **Put it online.** The app is hosted on Firebase Hosting. `.github/workflows/deploy-firebase.yml` builds it and puts it live on every push to `main`. It needs, in the GitHub repo's **Settings > Secrets and variables > Actions**: secrets `FIREBASE_SERVICE_ACCOUNT` (a service account JSON key with the Firebase Hosting Admin and API Keys Viewer roles), `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`, and a variable `FIREBASE_PROJECT_ID`. Until that variable exists the deploy is skipped. Any static host works, because the app needs no server of its own.
+6. **Rebuild after changes.** Push to `main` and the site rebuilds by itself. If you change the Supabase keys, update the two secrets and rerun the workflow from the **Actions** tab.
 
 ## Running a Monday round
 
