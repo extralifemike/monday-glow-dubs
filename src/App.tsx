@@ -81,6 +81,11 @@ function Home() {
           <p className="muted small">Organizers: press and hold a round to cancel it.</p>
         </section>
       )}
+      <section className="card">
+        <h2>Organizer</h2>
+        <button className="big" onClick={() => go('new')}>Start a new round</button>
+      </section>
+      <Leaderboard home />
       {recent.length > 0 && (
         <section className="card">
           <h2>Your rounds</h2>
@@ -91,11 +96,6 @@ function Home() {
           ))}
         </section>
       )}
-      <section className="card">
-        <h2>Organizer</h2>
-        <button className="big" onClick={() => go('new')}>Start a new round</button>
-      </section>
-      <Leaderboard home />
       <section className="card">
         <h2>{upcoming?.length ? 'Have a code?' : 'Join a round'}</h2>
         <form onSubmit={(e) => { e.preventDefault(); if (code.trim()) go('r/' + code.trim().toUpperCase()); }}>
