@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState, type TouchEvent } from 'react';
 import QRCode from 'qrcode';
-import { api, forget, local, remember, saveLocal, type RoundData } from './api';
+import { api, forget, local, remember, saveLocal, takeRound, type RoundData } from './api';
 import { useRound } from './useRound';
 import { cardNames, dollars, fmtDay, fmtTime, fmtToPar, money, placeGroups, planCards, randomPairs, roundPayouts, standings, type Player, type Score, type Team } from './logic';
 import { ParsEditor, today } from './NewRound';
 import { Icon } from './Icons';
 import { ScoreTab } from './ScoreTab';
+import { Sheet } from './Sheet';
 import { Leaderboard, RosterChips, isNewName, useRoster } from './Roster';
 import { loadLeaderboard } from './api';
 
@@ -155,6 +156,7 @@ function JoinForm({ code, players, onJoined }: { code: string; players: Player[]
 
 function Players({ ctx }: { ctx: Ctx }) {
   const [qr, setQr] = useState('');
+  const [showQr, setShowQr] = useState(false);
   const [name, setName] = useState('');
   const [edit, setEdit] = useState<string | null>(null);
   const { roster, reload } = useRoster();
@@ -171,9 +173,7 @@ function Players({ ctx }: { ctx: Ctx }) {
   const takeOver = () => ctx.run(async () => {
     const pin = prompt('Admin PIN');
     if (!pin) return;
-    const r = await api.adminTakeRound(ctx.round.id, pin);
-    if (r.status === 'ok' && r.key) { saveLocal((l) => { l.orgKeys[ctx.round.code] = r.key!; }); return; }
-    throw new Error(r.status === 'wrong' ? 'That admin PIN is wrong.' : r.status === 'locked' ? 'Too many wrong PINs. Try again in 15 minutes.' : 'No admin PIN is set yet. See the README.');
+    await takeRound(ctx.round, pin);
   });
   const add = (n: string, rosterId: string | null) => { setName(''); ctx.run(() => api.join(ctx.round.code, n, true, rosterId)).then(reload); };
   const link = `${location.origin}${location.pathname}#/r/${ctx.round.code}`;
@@ -183,14 +183,20 @@ function Players({ ctx }: { ctx: Ctx }) {
 
   return (
     <section className="card">
-      {ctx.round.status === 'open' && (
-        <div className="qr">
-          {qr && <img src={qr} alt="QR code to join" />}
-          <div>Scan to join, or go to the app and enter <strong className="glow">{ctx.round.code}</strong></div>
-          <button onClick={share}>Share join link</button>
-        </div>
+      <div className="title-row">
+        <h2>{ctx.players.length} players</h2>
+        {ctx.round.status === 'open' && <button className="small" onClick={() => setShowQr(true)}>QR code</button>}
+      </div>
+      {showQr && (
+        <Sheet title="Join this round" onClose={() => setShowQr(false)}>
+          <div className="qr">
+            {qr && <img src={qr} alt="QR code to join" />}
+            <p>Scan to join, or go to the app and enter <strong className="glow">{ctx.round.code}</strong></p>
+          </div>
+          <button className="big" onClick={share}>Share join link</button>
+          <button className="big" onClick={() => setShowQr(false)}>Close</button>
+        </Sheet>
       )}
-      <h2>{ctx.players.length} players</h2>
       <div className="list">
         {ctx.players.map((p) => (
           <div key={p.id}>
@@ -231,8 +237,18 @@ function Players({ ctx }: { ctx: Ctx }) {
           <button onClick={() => navigator.clipboard?.writeText(orgLink)}>Copy organizer link</button>
         </details>
       )}
+      {ctx.key && ctx.round.status !== 'cancelled' && <div className="sub"><CancelRound ctx={ctx} /></div>}
     </section>
   );
+}
+
+/** Organizer only: cancels the round and goes back to the home screen. */
+function CancelRound({ ctx }: { ctx: Ctx }) {
+  const { round, key } = ctx;
+  if (!key || round.status === 'cancelled') return null;
+  const cancel = () => confirm('Cancel this round? It drops off everyone\'s home screen and won\'t count toward the leaderboard. You can bring it back from the round\'s page.')
+    && ctx.run(async () => { await api.cancelRound(round.id, key); forget(round.code); location.hash = '#/'; });
+  return <button className="danger" onClick={cancel}>Cancel round</button>;
 }
 
 function Teams({ ctx }: { ctx: Ctx }) {
@@ -446,9 +462,7 @@ function MoneyTab({ ctx }: { ctx: Ctx }) {
           </details>
           {r.status === 'open' && (finishing ? <FinishPanel ctx={ctx} onClose={() => setFinishing(false)} /> : <button className="big" onClick={() => setFinishing(true)}>Finish round</button>)}
           {r.status === 'done' && <button onClick={() => confirm('Reopen the round? Its payouts come off the leaderboard until you finish it again.') && upd({ status: 'open' })}>Reopen round</button>}
-          {r.status !== 'cancelled' && (
-            <button className="danger" onClick={() => confirm('Cancel this round? It drops off everyone\'s home screen and won\'t count toward the leaderboard. You can bring it back from the round\'s page.') && ctx.run(async () => { await api.cancelRound(r.id, org!); forget(r.code); location.hash = '#/'; })}>Cancel round</button>
-          )}
+          <CancelRound ctx={ctx} />
         </>
       )}
     </section>

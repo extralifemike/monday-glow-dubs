@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { api, configured, local, saveLocal } from './api';
+import { api, configured, forget, local, saveLocal, takeRound } from './api';
 import { NewRound, today } from './NewRound';
 import { loadUpcoming, type UpcomingRound } from './api';
 import { fmtDay, fmtTime } from './logic';
@@ -9,6 +9,8 @@ const LayoutEditor = lazy(() => import('./LayoutEditor').then((m) => ({ default:
 import { loadRound } from './api';
 import { Disc } from './Icons';
 import { Leaderboard } from './Roster';
+import { Sheet } from './Sheet';
+import { useLongPress } from './useLongPress';
 
 function useHash() {
   const [hash, setHash] = useState(location.hash);
@@ -46,6 +48,8 @@ function Shell({ children }: { children: React.ReactNode }) {
 function Home() {
   const [code, setCode] = useState('');
   const recent = local().recent;
+  const [held, setHeld] = useState<HeldRound | null>(null);
+  const hold = useLongPress<HeldRound>(setHeld);
   const [upcoming, setUpcoming] = useState<UpcomingRound[] | null>(null);
   useEffect(() => {
     const load = () => loadUpcoming(today()).then(setUpcoming).catch(() => setUpcoming([]));
@@ -62,7 +66,7 @@ function Home() {
           <h2>Rounds</h2>
           <div className="list">
             {upcoming.map((r) => (
-              <a key={r.id} className="row round-card" href={`#/r/${r.code}`}>
+              <a key={r.id} className="row round-card hold" href={`#/r/${r.code}`} {...hold({ code: r.code, course: r.course_name, date: r.round_date })}>
                 <span className="when"><b className="glow">{fmtDay(r.round_date, today())}{r.start_time ? ` · ${fmtTime(r.start_time)}` : ''}</b><span>{r.course_name}</span></span>
                 <span className="badges">
                   {l.me[r.code] && l.me[r.code] !== 'watch' && <b className="badge ok">you're in</b>}
@@ -72,13 +76,14 @@ function Home() {
               </a>
             ))}
           </div>
+          <p className="muted small">Organizers: press and hold a round to cancel it.</p>
         </section>
       )}
       {recent.length > 0 && (
         <section className="card">
           <h2>Your rounds</h2>
           {recent.map((r) => (
-            <a key={r.code} className="row link" href={`#/r/${r.code}`}>
+            <a key={r.code} className="row link hold" href={`#/r/${r.code}`} {...hold(r)}>
               <span>{r.course}</span><span className="muted">{r.date} · {r.code}{local().orgKeys[r.code] ? ' · organizer' : ''}</span>
             </a>
           ))}
@@ -96,7 +101,49 @@ function Home() {
         </form>
         <p className="muted">Or scan the QR code on the organizer's phone.</p>
       </section>
+      {held && (
+        <CancelSheet round={held} onClose={() => setHeld(null)} onCancelled={() => {
+          setUpcoming((u) => u && u.filter((r) => r.code !== held.code));
+          setHeld(null);
+        }} />
+      )}
     </>
+  );
+}
+
+type HeldRound = { code: string; course: string; date: string };
+
+/** Press and hold a round on the home screen: its organizer can cancel it, anyone else needs the admin PIN. */
+function CancelSheet({ round, onClose, onCancelled }: { round: HeldRound; onClose: () => void; onCancelled: () => void }) {
+  const key = local().orgKeys[round.code];
+  const [pin, setPin] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const cancel = async () => {
+    setBusy(true); setErr('');
+    try {
+      const d = await loadRound(round.code);
+      if (!d) throw new Error('That round is gone.');
+      if (d.round.status !== 'cancelled') await api.cancelRound(d.round.id, key ?? await takeRound(d.round, pin));
+      forget(round.code);
+      onCancelled();
+    } catch (e) {
+      setErr(navigator.onLine ? (e as Error).message : 'No signal. Try again when you have signal.');
+      setBusy(false);
+    }
+  };
+  return (
+    <Sheet title="Cancel this round?" onClose={onClose}>
+      <p><strong>{round.course}</strong> <span className="muted">{fmtDay(round.date, today())} · {round.code}</span></p>
+      <p className="muted small">It drops off everyone's home screen and won't count toward the leaderboard. You can bring it back from the round's page.</p>
+      <form onSubmit={(e) => { e.preventDefault(); cancel(); }}>
+        {!key && <input type="password" value={pin} onChange={(e) => setPin(e.target.value)} placeholder="Admin PIN" aria-label="Admin PIN" autoComplete="off" />}
+        {!key && <p className="muted small">You aren't this round's organizer on this phone, so it needs the admin PIN.</p>}
+        {err && <p className="err" role="alert">{err}</p>}
+        <button className="danger big" disabled={busy || (!key && !pin)}>{busy ? 'Cancelling…' : 'Cancel round'}</button>
+        <button type="button" className="big" onClick={onClose}>Keep it</button>
+      </form>
+    </Sheet>
   );
 }
 

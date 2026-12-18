@@ -141,5 +141,12 @@ export const api = {
   updateCourse: (id: string, holes: number, pars: number[] | null) => rpc<Course>('update_course', { p_id: id, p_holes: holes, p_pars: pars }),
 };
 
+/** Makes this phone the round's organizer if the admin PIN is right, and returns the organizer key. */
+export async function takeRound(round: { id: string; code: string }, pin: string): Promise<string> {
+  const r = await api.adminTakeRound(round.id, pin);
+  if (r.status === 'ok' && r.key) { const key = r.key; saveLocal((l) => { l.orgKeys[round.code] = key; }); return key; }
+  throw new Error(r.status === 'wrong' ? 'That admin PIN is wrong.' : r.status === 'locked' ? 'Too many wrong PINs. Try again in 15 minutes.' : 'No admin PIN is set yet. See the README.');
+}
+
 export const scoreQueue = new ScoreQueue(localStorage, (p: PendingScore) =>
   rpc('set_score', { p_team: p.team_id, p_hole: p.hole, p_strokes: p.strokes, p_at: p.at }));

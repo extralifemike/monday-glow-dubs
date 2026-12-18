@@ -181,3 +181,10 @@ details summary { cursor:pointer; color:var(--muted); padding:8px 0; }
 .team-line .team-acts { display:flex; gap:6px; align-items:center; } .team-line .team-acts select { max-width:150px; } .team-line .team-acts button { margin:0; }
 /* Errors from buttons show just above the tab bar, so they're seen wherever you are on the page. */
 .err.toast { position:fixed; left:12px; right:12px; bottom:calc(96px + env(safe-area-inset-bottom)); z-index:50; margin:0; padding:12px 14px; border-radius:14px; background:#2a0f14; border:1px solid rgba(255,107,107,.5); box-shadow:0 6px 24px rgba(0,0,0,.5); }
+
+/* Panel that slides up from the bottom */
+.sheet-back { position:fixed; inset:0; z-index:100; display:flex; align-items:flex-end; justify-content:center; background:rgba(0,0,0,.65); }
+.sheet { width:min(560px, 100%); max-height:90vh; overflow-y:auto; padding:18px 16px calc(18px + env(safe-area-inset-bottom)); background:#0c121c; border:1px solid var(--line); border-bottom:none; border-radius:22px 22px 0 0; box-shadow:0 -10px 40px rgba(0,0,0,.7), 0 0 24px rgba(125,255,90,.1); animation: rise .2s ease-out both; }
+.title-row { display:flex; align-items:center; justify-content:space-between; gap:10px; } .title-row button { margin:0; }
+/* Rounds you can press and hold: keep the phone's own link menu and text selection out of the way */
+.hold { -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; touch-action:manipulation; }
