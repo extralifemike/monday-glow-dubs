@@ -95,6 +95,7 @@ function Home() {
         <h2>Organizer</h2>
         <button className="big" onClick={() => go('new')}>Start a new round</button>
       </section>
+      <Leaderboard home />
       <section className="card">
         <h2>{upcoming?.length ? 'Have a code?' : 'Join a round'}</h2>
         <form onSubmit={(e) => { e.preventDefault(); if (code.trim()) go('r/' + code.trim().toUpperCase()); }}>
@@ -103,7 +104,6 @@ function Home() {
         </form>
         <p className="muted">Or scan the QR code on the organizer's phone.</p>
       </section>
-      <Leaderboard home />
       {held && (
         <CancelSheet round={held} onClose={() => setHeld(null)} onCancelled={() => {
           setUpcoming((u) => u && u.filter((r) => r.code !== held.code));
