@@ -204,3 +204,4 @@ details summary { cursor:pointer; color:var(--muted); padding:8px 0; }
 .cardbox.drop.over { border-style:solid; border-color:var(--glow); background:rgba(125,255,90,.08); box-shadow:var(--halo); }
 .new-card { border-style:dashed; min-height:72px; justify-content:center; }
 .notes { margin:6px 0 16px; padding-left:20px; } .notes li { margin:6px 0; }
+.seg3 { grid-template-columns:repeat(3, 1fr); }

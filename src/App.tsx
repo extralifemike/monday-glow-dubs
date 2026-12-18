@@ -103,6 +103,7 @@ function Home() {
         </form>
         <p className="muted">Or scan the QR code on the organizer's phone.</p>
       </section>
+      <Leaderboard home />
       {held && (
         <CancelSheet round={held} onClose={() => setHeld(null)} onCancelled={() => {
           setUpcoming((u) => u && u.filter((r) => r.code !== held.code));
