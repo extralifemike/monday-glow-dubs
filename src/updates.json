@@ -1,0 +1,13 @@
+[
+  {
+    "v": 1,
+    "date": "2026-12-17",
+    "notes": [
+      "The app now tells you when there's an update and what changed.",
+      "Teams: tap two names and they slide together into a team.",
+      "Teams: drag a team by its ⠿ handle to move it to another card.",
+      "Players: the join QR code is behind a small button next to the player count.",
+      "Organizers can cancel a round from the Players tab, or by pressing and holding it on the home screen."
+    ]
+  }
+]

@@ -10,6 +10,7 @@ import { loadRound } from './api';
 import { Disc } from './Icons';
 import { Leaderboard } from './Roster';
 import { Sheet } from './Sheet';
+import { UpdatePopup } from './UpdatePopup';
 import { useLongPress } from './useLongPress';
 
 function useHash() {
@@ -40,6 +41,7 @@ function Shell({ children }: { children: React.ReactNode }) {
     <div className="app">
       <header><a href="#/" className="brand"><Disc />Glow Doubles</a></header>
       <main>{children}</main>
+      <UpdatePopup />
       <footer>Course data supplied by DiscGolfAPI.</footer>
     </div>
   );

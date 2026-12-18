@@ -33,3 +33,8 @@ jobs:
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           projectId: ${{ vars.FIREBASE_PROJECT_ID }}
           channelId: live
+      - name: Check phones will look for new versions
+        run: |
+          sleep 5
+          curl -sSI "https://${{ vars.FIREBASE_PROJECT_ID }}.web.app/" | tee headers.txt
+          grep -i '^cache-control:.*no-cache' headers.txt
