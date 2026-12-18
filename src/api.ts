@@ -119,6 +119,7 @@ export const api = {
   join: (code: string, name: string, inAce: boolean, rosterId: string | null = null) =>
     rpc<Player>('join_round', { p_code: code, p_name: name, p_in_ace: inAce, p_roster_id: rosterId }),
   cancelRound: (eventId: string, key: string) => rpc('cancel_round', { p_event: eventId, p_key: key }),
+  adminTakeRound: (eventId: string, pin: string) => rpc<{ status: 'ok' | 'wrong' | 'locked' | 'nopin'; key?: string }>('admin_take_round', { p_event: eventId, p_pin: pin }),
   leaveRound: (playerId: string) => rpc('leave_round', { p_player: playerId }),
   removeRoster: (eventId: string, key: string, rosterId: string) => rpc('remove_roster', { p_event: eventId, p_key: key, p_roster: rosterId }),
   finishRound: (eventId: string, key: string, payouts: Payout[]) => rpc('finish_round', { p_event: eventId, p_key: key, p_payouts: payouts }),

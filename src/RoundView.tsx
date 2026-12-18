@@ -168,6 +168,13 @@ function Players({ ctx }: { ctx: Ctx }) {
     if (!confirm(msg)) return;
     await ctx.run(async () => { await api.leaveRound(me.id); forget(ctx.round.code); location.hash = '#/'; });
   };
+  const takeOver = () => ctx.run(async () => {
+    const pin = prompt('Admin PIN');
+    if (!pin) return;
+    const r = await api.adminTakeRound(ctx.round.id, pin);
+    if (r.status === 'ok' && r.key) { saveLocal((l) => { l.orgKeys[ctx.round.code] = r.key!; }); return; }
+    throw new Error(r.status === 'wrong' ? 'That admin PIN is wrong.' : r.status === 'locked' ? 'Too many wrong PINs. Try again in 15 minutes.' : 'No admin PIN is set yet. See the README.');
+  });
   const add = (n: string, rosterId: string | null) => { setName(''); ctx.run(() => api.join(ctx.round.code, n, true, rosterId)).then(reload); };
   const link = `${location.origin}${location.pathname}#/r/${ctx.round.code}`;
   const orgLink = ctx.key ? `${location.origin}${location.pathname}#/r/${ctx.round.code}/k/${ctx.key}` : '';
@@ -216,6 +223,7 @@ function Players({ ctx }: { ctx: Ctx }) {
         <button className="danger" onClick={leave}>Leave this round</button>
       )}
       {ctx.key && <SavedNames ctx={ctx} roster={roster} reload={reload} />}
+      {!ctx.key && <button className="link-btn small" onClick={takeOver}>Admin: take over this round</button>}
       {ctx.key && (
         <details className="sub">
           <summary>Organizer link (open it on another phone to run the round from there)</summary>

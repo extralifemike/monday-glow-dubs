@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 
-const sql = ['001_glow_doubles', '004_roster', '005_upcoming_rounds', '006_leave_cancel'].map((f) => readFileSync(new URL(`../supabase/migrations/${f}.sql`, import.meta.url), 'utf8')).join('\n');
+const sql = ['001_glow_doubles', '004_roster', '005_upcoming_rounds', '006_leave_cancel', '007_admin_pin'].map((f) => readFileSync(new URL(`../supabase/migrations/${f}.sql`, import.meta.url), 'utf8')).join('\n');
 const ts = readFileSync(new URL('./api.ts', import.meta.url), 'utf8');
 
 const fns = new Map<string, string[]>();
