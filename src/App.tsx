@@ -74,14 +74,6 @@ function Home() {
           </div>
         </section>
       )}
-      <section className="card">
-        <h2>{upcoming?.length ? 'Have a code?' : 'Join a round'}</h2>
-        <form onSubmit={(e) => { e.preventDefault(); if (code.trim()) go('r/' + code.trim().toUpperCase()); }}>
-          <input className="big code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="CODE" maxLength={4} autoCapitalize="characters" />
-          <button className="primary big" disabled={code.trim().length < 4}>Join</button>
-        </form>
-        <p className="muted">Or scan the QR code on the organizer's phone.</p>
-      </section>
       {recent.length > 0 && (
         <section className="card">
           <h2>Your rounds</h2>
@@ -95,6 +87,14 @@ function Home() {
       <section className="card">
         <h2>Organizer</h2>
         <button className="big" onClick={() => go('new')}>Start a new round</button>
+      </section>
+      <section className="card">
+        <h2>{upcoming?.length ? 'Have a code?' : 'Join a round'}</h2>
+        <form onSubmit={(e) => { e.preventDefault(); if (code.trim()) go('r/' + code.trim().toUpperCase()); }}>
+          <input className="big code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="CODE" maxLength={4} autoCapitalize="characters" />
+          <button className="primary big" disabled={code.trim().length < 4}>Join</button>
+        </form>
+        <p className="muted">Or scan the QR code on the organizer's phone.</p>
       </section>
     </>
   );
