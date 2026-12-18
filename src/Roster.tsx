@@ -1,0 +1,69 @@
+import { useCallback, useEffect, useState } from 'react';
+import { loadLeaderboard, loadRoster, type RosterEntry } from './api';
+import { dollars, sortLeaders, type LeaderRow, type LeaderSort } from './logic';
+import { Icon } from './Icons';
+
+/** Everyone saved from past rounds. Stays empty (no error shown) if the database update hasn't been run. */
+export function useRoster() {
+  const [roster, setRoster] = useState<RosterEntry[]>([]);
+  const reload = useCallback(() => { loadRoster().then(setRoster).catch(() => setRoster([])); }, []);
+  useEffect(reload, [reload]);
+  return { roster, reload };
+}
+
+/** Saved names as chips, narrowed by what's typed. Names already in the round are left out. */
+export function RosterChips({ roster, typed, taken, picked, onPick, max = 30 }: {
+  roster: RosterEntry[]; typed: string; taken: Set<string>; picked?: string | null; onPick: (r: RosterEntry) => void; max?: number;
+}) {
+  const t = typed.trim().toLowerCase();
+  const list = roster.filter((r) => !taken.has(r.id) && (!t || r.name.toLowerCase().includes(t))).slice(0, max);
+  if (!list.length) return null;
+  return (
+    <div className="chips roster-chips">
+      {list.map((r) => <button type="button" key={r.id} className={'chip' + (picked === r.id ? ' on' : '')} onClick={() => onPick(r)}>{r.name}</button>)}
+    </div>
+  );
+}
+
+/** True when the typed name isn't one of the saved names, so joining with it adds a new player. */
+export const isNewName = (roster: RosterEntry[], name: string) => !!name.trim() && !roster.some((r) => r.name.toLowerCase() === name.trim().toLowerCase());
+
+const SORTS: [LeaderSort, string][] = [['won', 'Won'], ['net', 'Net'], ['wins', 'Wins'], ['aces', 'Aces']];
+
+/** The season leaderboard. `inRound` drops the page title and the home link, for the round's own tab. */
+export function Leaderboard({ inRound = false }: { inRound?: boolean }) {
+  const [rows, setRows] = useState<LeaderRow[] | null>(null);
+  const [err, setErr] = useState('');
+  const [by, setBy] = useState<LeaderSort>('won');
+  useEffect(() => {
+    loadLeaderboard().then(setRows).catch((e) => setErr(/leaderboard/i.test(String(e.message)) ? 'The leaderboard needs the database update 004. See the README.' : String(e.message)));
+  }, []);
+  const list = rows ? sortLeaders(rows, by) : [];
+  const won = (r: LeaderRow) => r.prize_cents + r.ace_pot_cents;
+  const net = (r: LeaderRow) => won(r) - r.paid_cents;
+  const sign = (c: number) => (c > 0 ? '+' : c < 0 ? '−' : '') + dollars(Math.abs(c));
+  return (
+    <section className="card">
+      {!inRound && <h2 className="glow lb-title"><Icon name="leaders" size={24} /> Leaderboard</h2>}
+      <div className="seg seg4">{SORTS.map(([k, label]) => <button key={k} className={by === k ? 'on' : ''} onClick={() => setBy(k)}>{label}</button>)}</div>
+      {err && <p className="err">{err}</p>}
+      {!rows && !err && <p className="muted">Loading…</p>}
+      {rows && !list.length && <p className="muted">No finished rounds yet. Rounds count here once the organizer taps Finish.</p>}
+      <div className="list">
+        {list.map((r, i) => (
+          <div key={r.id} className="row leader">
+            <span className="rank">{i + 1}</span>
+            <span className="who"><b>{r.name}</b>
+              <span className="muted small">{r.rounds} {r.rounds === 1 ? 'round' : 'rounds'} · {r.wins} {r.wins === 1 ? 'win' : 'wins'} · {r.aces} {r.aces === 1 ? 'ace' : 'aces'}</span>
+            </span>
+            <span className="amt"><b className={by === 'net' ? (net(r) >= 0 ? 'glow' : 'neg') : 'glow'}>{by === 'net' ? sign(net(r)) : by === 'wins' ? r.wins : by === 'aces' ? r.aces : dollars(won(r))}</b>
+              <span className="muted small">{by === 'net' ? `won ${dollars(won(r))}` : `net ${sign(net(r))}`}</span>
+            </span>
+          </div>
+        ))}
+      </div>
+      {rows && list.length > 0 && <p className="muted small">Won is 1st and 2nd place money plus ace pots. Net is that minus what they put in (entries and ace pot buy-ins).</p>}
+      {!inRound && <a className="row link" href="#/"><span>Back home</span></a>}
+    </section>
+  );
+}
