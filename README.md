@@ -39,7 +39,7 @@ You need Node.js 18 or newer on your computer.
 1. Tap **Start a new round**, pick the course, and pick its layout (or check the pars if it has none). Tap **Start round**.
 2. Tap **QR code** on the **Players** tab. People join themselves; add anyone without a phone with "Add a player". Tap a name to mark them paid or move them in or out of the ace pot.
 3. After the flip, open **Teams** and tap each pair.
-4. Open **Cards**, pick teams per card, tap **Make cards**, then pick each card's start hole. Everyone sees their card and start hole at the top of their screen.
+4. Open **Cards**, pick teams per card, tap **Make cards**, then pick each card's start hole. Drag a team by its ⠿ handle to move it to another card. Everyone sees their card and start hole at the top of their screen.
 5. Each card scores on the **Score** tab. Everyone can watch the **Board**.
 6. Record any ace on the **Money** tab. When everyone's in, tap **Finish round**. That locks the scores.
 

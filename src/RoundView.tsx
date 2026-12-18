@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type TouchEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type TouchEvent } from 'react';
 import QRCode from 'qrcode';
 import { api, forget, local, remember, saveLocal, takeRound, type RoundData } from './api';
 import { useRound } from './useRound';
@@ -7,6 +7,8 @@ import { ParsEditor, today } from './NewRound';
 import { Icon } from './Icons';
 import { ScoreTab } from './ScoreTab';
 import { Sheet } from './Sheet';
+import { useTeamDrag, type Spot } from './useTeamDrag';
+import { canFly, flyTeam } from './flyTeam';
 import { Leaderboard, RosterChips, isNewName, useRoster } from './Roster';
 import { loadLeaderboard } from './api';
 
@@ -253,6 +255,8 @@ function CancelRound({ ctx }: { ctx: Ctx }) {
 
 function Teams({ ctx }: { ctx: Ctx }) {
   const [picked, setPicked] = useState<string | null>(null);
+  const [flying, setFlying] = useState<string[]>([]);
+  const box = useRef<HTMLElement>(null);
   const free = ctx.players.filter((p) => !p.team_id);
   const org = ctx.key && ctx.round.status === 'open';
   const add = (groups: string[][]) => ctx.run(() => api.addTeams(ctx.round.id, ctx.key!, groups));
@@ -261,27 +265,41 @@ function Teams({ ctx }: { ctx: Ctx }) {
     if (!picked) return setPicked(id);
     if (picked === id) return setPicked(null);
     setPicked(null);
-    add([[picked, id]]);
+    makeTeam([picked, id]);
+  };
+  /** Saves the team, while its names slide together and drop to the team's row. */
+  const makeTeam = async (ids: string[]) => {
+    const all = (sel: string) => Array.from(box.current?.querySelectorAll<HTMLElement>(sel) ?? []);
+    const chips = ids.map((id) => all('[data-chip]').find((el) => el.dataset.chip === id)).filter((el): el is HTMLElement => !!el);
+    const saved = (async () => {
+      let ok = false;
+      await ctx.run(async () => { await api.addTeams(ctx.round.id, ctx.key!, [ids]); ok = true; });
+      return ok;
+    })();
+    if (!canFly() || chips.length !== ids.length) return;
+    setFlying((f) => [...f, ...ids]);
+    try { await flyTeam(chips, saved, () => all('[data-team-players]').find((el) => el.dataset.teamPlayers!.split(' ').includes(ids[0])) ?? null); }
+    finally { setFlying((f) => f.filter((id) => !ids.includes(id))); }
   };
   return (
-    <section className="card">
+    <section className="card" ref={box}>
       {org && <p className="muted small">Tap the two players who flipped together. The team is saved right away.</p>}
       {free.length > 0 && (
         <>
           <h3>Not on a team yet ({free.length})</h3>
-          <div className="chips">{free.map((p) => <button key={p.id} className={'chip' + (picked === p.id ? ' on' : '')} onClick={() => tap(p.id)}>{p.name}</button>)}</div>
-          {org && picked && <button onClick={() => { const id = picked; setPicked(null); add([[id]]); }}>Make {ctx.players.find((p) => p.id === picked)?.name} a team of one</button>}
-          {org && free.length > 1 && !picked && (
+          <div className="chips">{free.map((p) => <button key={p.id} data-chip={p.id} className={'chip' + (picked === p.id ? ' on' : '') + (flying.includes(p.id) ? ' in-flight' : '')} disabled={flying.includes(p.id)} onClick={() => tap(p.id)}>{p.name}</button>)}</div>
+          {org && picked && <button onClick={() => { const id = picked; setPicked(null); makeTeam([id]); }}>Make {ctx.players.find((p) => p.id === picked)?.name} a team of one</button>}
+          {org && free.length > 1 && !picked && !flying.length && (
             <button onClick={() => confirm(`Randomly pair the ${free.length} players left?`) && add(randomPairs(free.map((p) => p.id)))}>Random draw for everyone left</button>
           )}
         </>
       )}
-      <Cards ctx={ctx} />
+      <Cards ctx={ctx} flying={flying} />
     </section>
   );
 }
 
-function Cards({ ctx }: { ctx: Ctx }) {
+function Cards({ ctx, flying }: { ctx: Ctx; flying: string[] }) {
   const [per, setPer] = useState(2);
   const holes = ctx.round.pars.length;
   const org = ctx.key && ctx.round.status === 'open';
@@ -291,13 +309,33 @@ function Cards({ ctx }: { ctx: Ctx }) {
     if (ctx.cards.length && !confirm('Replace the current cards?')) return;
     save(planCards(ctx.teams.map((t) => t.id), per, shuffle ? Math.random : undefined));
   };
-  const moveTeam = (teamId: string, to: number) => {
-    const plan = current.map((c) => ({ ...c, team_ids: c.team_ids.filter((id) => id !== teamId) }));
-    if (to === plan.length) plan.push({ start_hole: null, team_ids: [] });
-    plan[to].team_ids.push(teamId);
-    save(plan);
+  // A dropped team shows on its new card right away. Saving makes new card ids, so this stops applying once the saved cards arrive.
+  const cardIds = ctx.cards.map((c) => c.id).join();
+  const [moved, setMoved] = useState<{ team: string; to: Spot; cardIds: string } | null>(null);
+  const move = moved && moved.cardIds === cardIds ? moved : null;
+  const spotOf = (t: Team): Spot | null => {
+    if (move?.team === t.id) return move.to;
+    const i = ctx.cards.findIndex((c) => c.id === t.card_id);
+    return i < 0 ? null : i;
   };
-  const noCard = ctx.teams.filter((t) => !t.card_id);
+  const moveTeam = async (teamId: string, to: Spot) => {
+    const team = ctx.teams.find((t) => t.id === teamId);
+    if (moved || !team || spotOf(team) === to) return;
+    const plan = current.map((c) => ({ ...c, team_ids: c.team_ids.filter((id) => id !== teamId) }));
+    if (to === 'new') plan.push({ start_hole: null, team_ids: [teamId] });
+    else plan[to].team_ids.push(teamId);
+    setMoved({ team: teamId, to, cardIds });
+    try { await save(plan); } finally { setMoved(null); }
+  };
+  const { drag, handle } = useTeamDrag(moveTeam);
+  const line = (t: Team) => <TeamLine key={t.id} ctx={ctx} team={t} flying={flying} org={!!org} handle={handle(t.id)} dragging={drag?.id === t.id} onStep={(by) => {
+    const at = spotOf(t), n = ctx.cards.length;
+    const to = at === 'new' ? n : at === null ? (by > 0 ? 0 : n) : at + by;
+    if (to >= 0) moveTeam(t.id, to >= n ? 'new' : to);
+  }} />;
+  const onSpot = (spot: Spot | null) => ctx.teams.filter((t) => spotOf(t) === spot);
+  const dropCls = (spot: Spot) => (drag ? (drag.over === spot ? ' drop over' : ' drop') : '');
+  const noCard = onSpot(null);
 
   if (!ctx.teams.length) return <p className="muted">No teams yet.</p>;
   return (
@@ -312,11 +350,11 @@ function Cards({ ctx }: { ctx: Ctx }) {
             <button className="primary" disabled={!ctx.teams.length} onClick={() => make(false)}>Make cards</button>
             <button disabled={!ctx.teams.length} onClick={() => make(true)}>Make shuffled cards</button>
           </div>
-          <p className="muted small">Pick each card's start hole below. You can also move a team to another card.</p>
+          <p className="muted small">Pick each card's start hole below. Drag a team by its ⠿ handle to move it to another card.</p>
         </div>
       )}
       {ctx.cards.map((c, i) => (
-        <div key={c.id} className="cardbox">
+        <div key={c.id} className={'cardbox' + dropCls(i)} data-spot={i}>
           <div className="row">
             <b>{ctx.cardName(c.id)}</b>
             {org ? (
@@ -326,29 +364,34 @@ function Cards({ ctx }: { ctx: Ctx }) {
               </select></label>
             ) : <span>Start hole <b className="glow">{c.start_hole ? ctx.label(c.start_hole) : 'not set yet'}</b></span>}
           </div>
-          {ctx.teams.filter((t) => t.card_id === c.id).map((t) => (
-            <TeamLine key={t.id} ctx={ctx} team={t} org={!!org} cardCount={ctx.cards.length} at={i} onMove={moveTeam} />
-          ))}
+          {onSpot(i).map(line)}
         </div>
       ))}
       {noCard.length > 0 && (
-        <div className="cardbox"><b>{ctx.cards.length ? 'Not on a card' : 'No cards yet'}</b>{noCard.map((t) => <TeamLine key={t.id} ctx={ctx} team={t} org={!!org} cardCount={ctx.cards.length} at={-1} onMove={moveTeam} />)}</div>
+        <div className="cardbox"><b>{ctx.cards.length ? 'Not on a card' : 'No cards yet'}</b>{noCard.map(line)}</div>
+      )}
+      {org && (drag || move?.to === 'new') && (
+        <div className={'cardbox new-card' + dropCls('new')} data-spot="new"><b>New card</b>{onSpot('new').map(line)}</div>
       )}
     </>
   );
 }
 
-function TeamLine({ ctx, team, org, cardCount, at, onMove }: { ctx: Ctx; team: Team; org: boolean; cardCount: number; at: number; onMove: (id: string, to: number) => void }) {
+function TeamLine({ ctx, team, flying, org, handle, dragging, onStep }: { ctx: Ctx; team: Team; flying: string[]; org: boolean; handle: ReturnType<ReturnType<typeof useTeamDrag>['handle']>; dragging: boolean; onStep: (by: 1 | -1) => void }) {
+  const ids = ctx.players.filter((p) => p.team_id === team.id).map((p) => p.id);
+  const inFlight = ids.some((id) => flying.includes(id));
+  const was = useRef(inFlight);
+  const landed = was.current && !inFlight;
+  useEffect(() => { if (inFlight) was.current = true; }, [inFlight]);
   return (
-    <div className="row team-line">
-      <span>{team.num}. {ctx.names(team)}</span>
+    <div className={'row team-line' + (inFlight ? ' in-flight' : landed ? ' landed' : '') + (dragging ? ' lifted' : '')} data-team-row data-team-players={ids.join(' ')}>
+      {org && (
+        <button className="grip" aria-label={`Move team ${team.num}. Drag it to a card, or use the up and down arrow keys.`} {...handle}
+          onKeyDown={(e) => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); onStep(e.key === 'ArrowUp' ? -1 : 1); } }}>⠿</button>
+      )}
+      <span className="who">{team.num}. {ctx.names(team)}</span>
       {org && (
         <span className="team-acts">
-          <select value={at} onChange={(e) => onMove(team.id, Number(e.target.value))}>
-            {at === -1 && <option value={-1}>Move to…</option>}
-            {ctx.cards.map((c, i) => <option key={c.id} value={i}>{ctx.cardName(c.id)}</option>)}
-            <option value={cardCount}>New card</option>
-          </select>
           <button className="small danger" onClick={() => confirm(ctx.scores.some((s) => s.team_id === team.id) ? `Team ${team.num} has scores. Break it up and delete them?` : `Break up team ${team.num}?`) && ctx.run(() => api.breakTeam(ctx.round.id, ctx.key!, team.id))}>Split</button>
         </span>
       )}

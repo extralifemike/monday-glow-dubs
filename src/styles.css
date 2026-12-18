@@ -178,7 +178,7 @@ details summary { cursor:pointer; color:var(--muted); padding:8px 0; }
 .round-card { padding:14px; } .round-card .when { display:flex; flex-direction:column; gap:3px; min-width:0; }
 .round-card .when b { font-size:18px; } .round-card .badges { display:flex; flex-direction:column; align-items:flex-end; gap:4px; }
 .home-link { display:inline-block; color:var(--muted); text-decoration:none; font-size:14px; font-weight:600; padding:6px 0; }
-.team-line .team-acts { display:flex; gap:6px; align-items:center; } .team-line .team-acts select { max-width:150px; } .team-line .team-acts button { margin:0; }
+.team-line .team-acts { display:flex; gap:6px; align-items:center; } .team-line .team-acts button { margin:0; }
 /* Errors from buttons show just above the tab bar, so they're seen wherever you are on the page. */
 .err.toast { position:fixed; left:12px; right:12px; bottom:calc(96px + env(safe-area-inset-bottom)); z-index:50; margin:0; padding:12px 14px; border-radius:14px; background:#2a0f14; border:1px solid rgba(255,107,107,.5); box-shadow:0 6px 24px rgba(0,0,0,.5); }
 
@@ -188,3 +188,18 @@ details summary { cursor:pointer; color:var(--muted); padding:8px 0; }
 .title-row { display:flex; align-items:center; justify-content:space-between; gap:10px; } .title-row button { margin:0; }
 /* Rounds you can press and hold: keep the phone's own link menu and text selection out of the way */
 .hold { -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; touch-action:manipulation; }
+/* Pairing up on the Teams tab: copies of the two names fly over the page to their team's row */
+.fly-layer { position:fixed; inset:0; z-index:40; pointer-events:none; overflow:hidden; }
+.fly-layer .chip { position:absolute; transform-origin:0 0; white-space:nowrap; transition:none; opacity:1; background:#12301a; box-shadow:0 0 22px rgba(125,255,90,.6); }
+.in-flight { visibility:hidden; }
+.team-line.landed { animation: landed .9s ease-out both; }
+@keyframes landed { 0% { border-color:var(--glow); box-shadow:0 0 26px rgba(125,255,90,.75); transform:scale(1.03); } 35% { transform:none; } }
+/* Dragging a team to another card */
+.grip { flex:none; width:44px; min-height:44px; margin:-4px 0 -4px -8px; padding:0; border:none; background:none; color:var(--muted); font-size:22px; cursor:grab; touch-action:none; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+.team-line .who { flex:1; min-width:0; }
+.fly-layer .team-line { position:absolute; left:0; top:0; margin:0; transform-origin:0 0; transition:none; border-color:var(--glow); background:#101b22; box-shadow:0 12px 30px rgba(0,0,0,.7), 0 0 24px rgba(125,255,90,.45); }
+.fly-layer .grip { color:var(--glow); }
+.team-line.lifted { opacity:.25; border-style:dashed; }
+.cardbox.drop { border-style:dashed; border-color:rgba(125,255,90,.35); }
+.cardbox.drop.over { border-style:solid; border-color:var(--glow); background:rgba(125,255,90,.08); box-shadow:var(--halo); }
+.new-card { border-style:dashed; min-height:72px; justify-content:center; }
