@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { api, configured, forget, local, saveLocal, takeRound } from './api';
 import { NewRound, today } from './NewRound';
-import { loadUpcoming, type UpcomingRound } from './api';
+import { loadPast, loadUpcoming, loadWinners, type PastRound, type UpcomingRound } from './api';
 import { fmtDay, fmtTime } from './logic';
 import { RoundView } from './RoundView';
 // The map code only loads when someone opens the layout editor.
@@ -49,12 +49,15 @@ function Shell({ children }: { children: React.ReactNode }) {
 
 function Home() {
   const [code, setCode] = useState('');
-  const recent = local().recent;
   const [held, setHeld] = useState<HeldRound | null>(null);
   const hold = useLongPress<HeldRound>(setHeld);
   const [upcoming, setUpcoming] = useState<UpcomingRound[] | null>(null);
+  const [past, setPast] = useState<PastRound[]>([]);
   useEffect(() => {
-    const load = () => loadUpcoming(today()).then(setUpcoming).catch(() => setUpcoming([]));
+    const load = () => {
+      loadUpcoming(today()).then(setUpcoming).catch(() => setUpcoming([]));
+      loadPast(today()).then(setPast).catch(() => {});
+    };
     load();
     const onShow = () => document.visibilityState === 'visible' && load();
     document.addEventListener('visibilitychange', onShow);
@@ -81,21 +84,12 @@ function Home() {
           <p className="muted small">Organizers: press and hold a round to cancel it.</p>
         </section>
       )}
+      {upcoming && past.length > 0 && <PastRounds rounds={past} hold={hold} />}
       <section className="card">
         <h2>Organizer</h2>
         <button className="big" onClick={() => go('new')}>Start a new round</button>
       </section>
       <Leaderboard home />
-      {recent.length > 0 && (
-        <section className="card">
-          <h2>Your rounds</h2>
-          {recent.map((r) => (
-            <a key={r.code} className="row link hold" href={`#/r/${r.code}`} {...hold(r)}>
-              <span>{r.course}</span><span className="muted">{r.date} · {r.code}{local().orgKeys[r.code] ? ' · organizer' : ''}</span>
-            </a>
-          ))}
-        </section>
-      )}
       <section className="card">
         <h2>{upcoming?.length ? 'Have a code?' : 'Join a round'}</h2>
         <form onSubmit={(e) => { e.preventDefault(); if (code.trim()) go('r/' + code.trim().toUpperCase()); }}>
@@ -107,10 +101,42 @@ function Home() {
       {held && (
         <CancelSheet round={held} onClose={() => setHeld(null)} onCancelled={() => {
           setUpcoming((u) => u && u.filter((r) => r.code !== held.code));
+          setPast((p) => p.filter((r) => r.code !== held.code));
           setHeld(null);
         }} />
       )}
     </>
+  );
+}
+
+const PAST_PAGE = 10;
+
+/** Closed until tapped. Winners load for the rounds on show. */
+function PastRounds({ rounds, hold }: { rounds: PastRound[]; hold: ReturnType<typeof useLongPress<HeldRound>> }) {
+  const [open, setOpen] = useState(false);
+  const [count, setCount] = useState(PAST_PAGE);
+  const [winners, setWinners] = useState<Record<string, string>>({});
+  const shown = rounds.slice(0, count);
+  const ids = shown.map((r) => r.id).join();
+  useEffect(() => {
+    if (open && ids) loadWinners(ids.split(',')).then((w) => setWinners((old) => ({ ...old, ...w }))).catch(() => {});
+  }, [open, ids]);
+  const day = (iso: string) => fmtDay(iso, today()) + (iso.slice(0, 4) === today().slice(0, 4) ? '' : `, ${iso.slice(0, 4)}`);
+  return (
+    <details className="card past" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary><h2>Past rounds</h2><span className="muted">{rounds.length}</span></summary>
+      <div className="list">
+        {shown.map((r) => (
+          <a key={r.id} className="row round-card hold" href={`#/r/${r.code}`} {...hold({ code: r.code, course: r.course_name, date: r.round_date })}>
+            <span className="when"><b>{day(r.round_date)}</b><span>{r.course_name}</span>
+              {winners[r.id] && <span className="small glow">Won by {winners[r.id]}</span>}
+            </span>
+            <span className="badges">{r.status === 'open' && <b className="badge">not finished</b>}<span className="muted small">{r.code}</span></span>
+          </a>
+        ))}
+      </div>
+      {rounds.length > count && <button className="big" onClick={() => setCount(count + PAST_PAGE)}>Show more</button>}
+    </details>
   );
 }
 

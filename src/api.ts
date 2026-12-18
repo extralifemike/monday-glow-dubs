@@ -33,6 +33,7 @@ export function saveLocal(change: (l: Local) => void) {
 export function forget(code: string) {
   saveLocal((l) => { l.recent = l.recent.filter((r) => r.code !== code); delete l.me[code]; });
 }
+/** Notes that this phone has opened a round (the update pop-up uses it to tell returning players from new ones). */
 export function remember(round: Round) {
   saveLocal((l) => {
     l.recent = [{ code: round.code, course: round.course_name, date: round.round_date }, ...l.recent.filter((r) => r.code !== round.code)].slice(0, 6);
@@ -81,6 +82,33 @@ export async function loadUpcoming(today: string): Promise<UpcomingRound[]> {
   if (!list.length) return [];
   const ps = await rows<{ event_id: string }>(db.from('players').select('event_id').in('event_id', list.map((r) => r.id)));
   return list.map((r) => ({ ...r, playerCount: ps.filter((p) => p.event_id === r.id).length }));
+}
+
+export type PastRound = { id: string; code: string; course_name: string; round_date: string; status: Round['status'] };
+type PastRow = PastRound & { start_time: string | null; created_at: string };
+/** Every finished round, newest first, plus old ones nobody finished (they've dropped off the Rounds list). */
+export async function loadPast(today: string): Promise<PastRound[]> {
+  const cols = 'id,code,course_name,round_date,start_time,status,created_at';
+  const [done, open] = await Promise.all([
+    rows<PastRow>(db.from('events').select(cols).eq('status', 'done')),
+    rows<PastRow>(db.from('events').select(cols).eq('status', 'open').lt('round_date', today)),
+  ]);
+  const listed = new Set(upcomingRounds(open, today).map((r) => r.id));
+  return [...done, ...open.filter((r) => !listed.has(r.id))]
+    .sort((a, b) => b.round_date.localeCompare(a.round_date) || b.created_at.localeCompare(a.created_at));
+}
+/** Who took 1st in each round, by round id: partners joined with &, tied teams with a slash. From the saved payouts. */
+export async function loadWinners(ids: string[]): Promise<Record<string, string>> {
+  if (!ids.length) return {};
+  const list = await rows<{ event_id: string; players: { name: string; team_id: string | null } | null }>(
+    db.from('payouts').select('event_id,players(name,team_id)').eq('kind', 'first').in('event_id', ids) as never);
+  const out: Record<string, string> = {};
+  for (const id of ids) {
+    const teams = new Map<string, string[]>();
+    for (const p of list) if (p.event_id === id && p.players) teams.set(p.players.team_id ?? '', [...(teams.get(p.players.team_id ?? '') ?? []), p.players.name]);
+    out[id] = [...teams.values()].map((n) => n.join(' & ')).join(' / ');
+  }
+  return out;
 }
 
 export type RosterEntry = { id: string; name: string };

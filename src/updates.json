@@ -1,5 +1,10 @@
 [
   {
+    "v": 3,
+    "date": "2026-12-18",
+    "notes": ["Past rounds: a drop-down on the home screen lists every past round with who won. Tap one to see its scores."]
+  },
+  {
     "v": 2,
     "date": "2026-12-18",
     "notes": ["The season leaderboard is now on the home screen. Sort it by net, wins or aces."]
